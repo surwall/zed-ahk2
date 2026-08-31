@@ -1,0 +1,76 @@
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+
+; A line comment.
+/*
+    A block comment.
+*/
+
+global CONFIG := { name: "demo", retries: 3, verbose: true }
+
+class Greeter extends Object {
+    static Count := 0
+    _name := ""
+
+    __New(name := "world") {
+        this._name := name
+        Greeter.Count += 1
+    }
+
+    Name {
+        get => this._name
+        set => this._name := value
+    }
+
+    Greet(prefix, args*) {
+        message := prefix . " " . this._name
+        for _, extra in args
+            message .= " " extra
+        return message
+    }
+}
+
+Sum(numbers) {
+    total := 0
+    loop numbers.Length
+        total += numbers[A_Index]
+    return total
+}
+
+Describe(value) => Type(value) . ": " . String(value)
+
+Main() {
+    greeter := Greeter("AutoHotkey")
+
+    try {
+        MsgBox greeter.Greet("Hello,"), "Demo", 0x40
+    } catch Error as err {
+        OutputDebug "failed: " err.Message
+    } finally {
+        OutputDebug Describe(Sum([1, 2, 3]))
+    }
+
+    switch CONFIG.retries {
+        case 0:
+            return
+        case 1, 2:
+            OutputDebug "few"
+        default:
+            OutputDebug "many"
+    }
+
+    if (CONFIG.verbose && !A_IsCompiled)
+        OutputDebug "verbose in " A_ScriptDir
+}
+
+Main()
+
+^!s:: {
+    Send "{Text}saved"
+}
+
+#HotIf WinActive("ahk_class Notepad")
+!r::Reload
+#HotIf
+
+::btw::by the way

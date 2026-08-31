@@ -1,0 +1,18 @@
+{
+  "name": "ahk2-debug-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DAP <-> DBGp debug adapter for AutoHotkey v2. Vendored and adapted from AHK++ (MIT).",
+  "dependencies": {
+    "@vscode/debugadapter": "^1.57.0",
+    "@vscode/debugprotocol": "^1.57.0",
+    "xml2js": "^0.6.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.24.0"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-debugger.mjs"
+  }
+}

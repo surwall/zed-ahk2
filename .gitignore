@@ -2,3 +2,6 @@
 /.grammar-cache
 *.wasm
 grammars/
+# Debug adapter build deps; `debugger/dist/server.js` is committed.
+debugger/node_modules/
+debugger/package-lock.json

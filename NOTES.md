@@ -13,6 +13,101 @@ Verified against upstream sources on 2026-08-30.
 | Extension API | `zed_extension_api` 0.7.0 (latest on crates.io) | `Cargo.toml` |
 | Grammar | [`holy-tao/tree-sitter-autohotkey`](https://github.com/holy-tao/tree-sitter-autohotkey) — "Tree-sitter grammar for AHK v2", v0.5.7, Unlicense | rev `26334c7e8b4dab2b421140964c0e9949a67df2cd` in `extension.toml` |
 | Language server | [`thqby/vscode-autohotkey2-lsp`](https://github.com/thqby/vscode-autohotkey2-lsp), LGPL-3.0 | resolved at runtime from the latest GitHub release (v3.0.10 at time of writing) |
+| Debug adapter | [`mark-wiemer/ahkpp`](https://github.com/mark-wiemer/ahkpp) `src/debugger/`, MIT | vendored into `debugger/` at tag `v6.7.4` |
+
+## 9. The debug adapter
+
+Zed talks **DAP** (Debug Adapter Protocol, JSON over stdio) to the debug
+adapter; AutoHotkey's built-in debugger talks **DBGp** (XML over TCP). The
+adapter bridges the two:
+
+```
+Zed --DAP/stdio--> debugger/dist/server.js --DBGp/TCP--> AutoHotkey.exe /debug=localhost:<port>
+```
+
+### Why vendored from AHK++ rather than built or downloaded
+
+- **AHK++ ships its own debugger** (`src/debugger/`), originally Weijan Chen's
+  work (autohotkey-plus, 2020), MIT-licensed, actively maintained, and —
+  critically — **standalone**: zero `vscode` imports, entry point is
+  `DebugSession.run(DebugSession)` (a plain node DAP server).
+- The alternative debugger (`zero-plusplus/vscode-autohotkey-debug`) has **no
+  license file at all** — legally unusable, and its VSIX doesn't even contain a
+  standalone server (the adapter runs inside the VS Code host).
+- Writing our own DBGp client would re-derive years of protocol quirks.
+- Vendoring = no runtime download; the bundle `debugger/dist/server.js` is
+  committed. Build only needs `npm install` at development time.
+
+### Adaptations from upstream (`debugger/README.md`)
+
+- `log.ts` — VS Code output channel → stderr (DAP owns stdout).
+- `interpreter.ts` — VS Code settings → launch config `runtime`/`runtime_v2`,
+  then `AHK2_INTERPRETER_PATH` env (our extension injects it from the LSP
+  `InterpreterPath` setting), then the default install path.
+- `getFreePort.ts` — replaces the `get-port` dependency.
+- `debugDispatcher.ts` — v1 support removed, and pre-launch `setBreakpoints`
+  are buffered (the upstream code crashes if breakpoints arrive before
+  `launch`, which Zed does; VS Code apparently buffers them client-side).
+
+### DAP gotchas learned the hard way (probe)
+
+DAP is *not* LSP:
+
+- Requests carry `"type": "request"` + `"command"` + `"arguments"` (no
+  `jsonrpc`/`method`/`params`); responses match by `request_seq` (not `id`);
+  events carry `event`/`body` (not `method`/`params`).
+- `DebugSession` (in @vscode/debugadapter) exits the process on stdin `close`
+  — expected for a debug session, but it made `printf | node server.js`
+  pipelines die instantly in MSYS shells. Real usage (Zed spawning with
+  native pipes) is unaffected.
+
+### Verified end-to-end
+
+`node scripts/probe-dap.mjs` runs a real session against `test/debuggee.ahk2`:
+initialize → setBreakpoints → configurationDone → launch (spawns
+`AutoHotkey.exe /debug=localhost:9000`) → `stopped` at the breakpoint →
+stackTrace (correct 0-based lines, `Main()` frame) → scopes/locals
+(`x = 40` integer) → continue → terminated. All green on 2026-08-30.
+
+### Not yet wired / deferred
+
+- `attach` request kind (the `AHK_ATTACH_DEBUGGER` window-message dance) is
+  rejected in `dap_config_to_scenario`.
+- `debug.json` scenarios in Zed were not exercised in the UI yet (the probe
+  proves the adapter; the Rust glue compiles).
+- The adapter's `stopOnEntry`, `dbgpSettings`, `runtime` overrides are
+  supported by the code but only defaults were probed.
+
+## 10. Where Zed runs extension code (and why the debugger is embedded)
+
+Zed's extension host does **not** run extensions from their install/source
+folder:
+
+- The extension's own files live in `…/extensions/installed/<id>/` (a copy of
+  the dev source, including `.git`).
+- The extension **process** runs with `cwd` = `…/extensions/work/<id>/` — a
+  runtime directory that only contains things the extension downloaded
+  (`download_file` says exactly that: "saves it … within the extension's
+  working directory"). The cwd is set from the `PWD` env var
+  (`register_extension!`'s `init_cwd` in `zed_extension_api`).
+- The wasm's filesystem is preopened to that working dir with
+  `FsPerms::ReadWrite` (confirmed in `crates/extension_host/src/wasm_host.rs`,
+  `build_wasi_ctx`).
+
+Consequences:
+
+- `env::current_dir().join("debugger/dist/server.js")` can never resolve — the
+  bundled file is not in the working dir. (The LSP worked only because the
+  server is downloaded *into* the working dir.)
+- The worktree resource has no `root_path()` in API 0.7.0, so there is no
+  way to reach the extension's own directory at runtime.
+
+Fix: the debug adapter bundle is **embedded into the wasm**
+(`include_bytes!("../debugger/dist/server.js")` in `src/autohotkey2.rs`) and
+materialized into `cwd/debugger/dist/server.js` on first use (rewritten when
+its size differs). Rebuilding the debugger (`node scripts/build-debugger.mjs`)
+changes the embedded bytes, which cargo's `include_bytes!` dependency tracking
+picks up on the next extension rebuild.
 
 Why these:
 

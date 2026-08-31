@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AutoHotkey v2 Debug Configuration",
+  "type": "object",
+  "required": ["program"],
+  "properties": {
+    "type": { "type": "string", "enum": ["autohotkey"], "default": "autohotkey" },
+    "request": { "type": "string", "enum": ["launch"], "default": "launch" },
+    "program": {
+      "type": "string",
+      "description": "Absolute path to the AutoHotkey v2 script to debug."
+    },
+    "runtime": {
+      "type": "string",
+      "description": "Optional path to AutoHotkey.exe. Defaults to the extension's InterpreterPath setting."
+    },
+    "runtime_v2": {
+      "type": "string",
+      "description": "Alias of `runtime`."
+    },
+    "args": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Arguments passed to the script."
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"] },
+      "description": "Environment variables for the debuggee."
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Working directory for the debuggee (defaults to the script's directory)."
+    },
+    "stopOnEntry": {
+      "type": "boolean",
+      "default": false,
+      "description": "Break immediately after launch."
+    },
+    "dbgpSettings": {
+      "type": "object",
+      "properties": {
+        "maxChildren": { "type": "integer", "default": 300 },
+        "maxData": { "type": "integer", "default": 131072 }
+      },
+      "description": "DBGp settings (see xdebug.org/docs-dbgp)."
+    }
+  }
+}

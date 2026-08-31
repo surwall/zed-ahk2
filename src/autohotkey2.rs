@@ -11,11 +11,28 @@ use std::env;
 use std::fs;
 
 use zed_extension_api::{
-    self as zed, serde_json, settings::LspSettings, LanguageServerId, Result,
+    self as zed,
+    serde_json,
+    settings::LspSettings,
+    DebugAdapterBinary, DebugConfig, DebugRequest, DebugScenario, DebugTaskDefinition,
+    LanguageServerId, LaunchRequest, Result, StartDebuggingRequestArguments,
+    StartDebuggingRequestArgumentsRequest,
 };
 
 /// Must match the language server id in `extension.toml`.
 const SERVER_ID: &str = "ahk2-lsp";
+/// Must match the debug adapter key in `extension.toml` and the `debuggers`
+/// entry in `languages/autohotkey2/config.toml`.
+const DEBUG_ADAPTER_ID: &str = "ahk2-debug";
+/// Bundled DAP adapter entry point, relative to the extension's working
+/// directory. Zed runs extensions with cwd pointing at a runtime `work` dir
+/// (see NOTES.md §10), so the bundle is materialized there on first use.
+const DEBUG_ADAPTER_ENTRY: &str = "debugger/dist/server.js";
+/// The debug adapter bundle, embedded into the wasm. Kept in sync with
+/// `debugger/dist/server.js` via `include_bytes!` dependency tracking, so
+/// rebuilding the extension after `node scripts/build-debugger.mjs` picks up
+/// changes automatically.
+const DEBUG_ADAPTER_BUNDLE: &[u8] = include_bytes!("../debugger/dist/server.js");
 const SERVER_REPO: &str = "thqby/vscode-autohotkey2-lsp";
 /// Directory the `.vsix` is unpacked into; the release version is appended.
 const SERVER_DIR_PREFIX: &str = "ahk2-lsp";
@@ -87,6 +104,42 @@ impl AutohotkeyExtension {
 
         self.server_script = Some(script.clone());
         Ok(script)
+    }
+
+    /// The interpreter path handed to the debug adapter via
+    /// `AHK2_INTERPRETER_PATH`, resolved from the same settings the LSP uses.
+    fn interpreter_path(&self, worktree: &zed::Worktree) -> String {
+        self.config(worktree)
+            .get("InterpreterPath")
+            .and_then(|path| path.as_str())
+            .unwrap_or(DEFAULT_INTERPRETER_PATH)
+            .to_string()
+    }
+
+    /// The absolute path to the debug adapter script, writing the embedded
+    /// bundle into the extension's working directory on first use.
+    fn ensure_debug_adapter(&self) -> Result<String> {
+        let entry = env::current_dir()
+            .map_err(|err| {
+                format!("failed to resolve the extension working directory: {err}")
+            })?
+            .join(DEBUG_ADAPTER_ENTRY);
+
+        let stale = fs::metadata(&entry)
+            .map(|meta| meta.len() != DEBUG_ADAPTER_BUNDLE.len() as u64)
+            .unwrap_or(true);
+        if stale {
+            if let Some(parent) = entry.parent() {
+                fs::create_dir_all(parent).map_err(|err| {
+                    format!("failed to create {}: {err}", parent.display())
+                })?;
+            }
+            fs::write(&entry, DEBUG_ADAPTER_BUNDLE).map_err(|err| {
+                format!("failed to write {}: {err}", entry.display())
+            })?;
+        }
+
+        Ok(entry.to_string_lossy().to_string())
     }
 
     /// The server's `LSConfig`: our defaults merged with the user's
@@ -179,6 +232,96 @@ impl zed::Extension for AutohotkeyExtension {
 
         Ok(Some(settings))
     }
+
+    fn get_dap_binary(
+        &mut self,
+        adapter_name: String,
+        config: DebugTaskDefinition,
+        _user_provided_debug_adapter_path: Option<String>,
+        worktree: &zed::Worktree,
+    ) -> Result<DebugAdapterBinary> {
+        if adapter_name != DEBUG_ADAPTER_ID {
+            return Err(format!("unknown debug adapter: {adapter_name}"));
+        }
+
+        let entry = self.ensure_debug_adapter()?;
+
+        Ok(DebugAdapterBinary {
+            command: Some(zed::node_binary_path()?),
+            arguments: vec![entry],
+            // The adapter reads this to find AutoHotkey.exe; the launch config's
+            // `runtime`/`runtime_v2` fields override it.
+            envs: vec![(
+                "AHK2_INTERPRETER_PATH".to_string(),
+                self.interpreter_path(worktree),
+            )],
+            cwd: None,
+            connection: None,
+            request_args: StartDebuggingRequestArguments {
+                configuration: config.config.clone(),
+                request: request_kind_from_str(&config.config)?,
+            },
+        })
+    }
+
+    fn dap_request_kind(
+        &mut self,
+        adapter_name: String,
+        config: serde_json::Value,
+    ) -> Result<StartDebuggingRequestArgumentsRequest> {
+        if adapter_name != DEBUG_ADAPTER_ID {
+            return Err(format!("unknown debug adapter: {adapter_name}"));
+        }
+        request_kind(&config)
+    }
+
+    fn dap_config_to_scenario(&mut self, config: DebugConfig) -> Result<DebugScenario> {
+        if config.adapter != DEBUG_ADAPTER_ID {
+            return Err(format!("unknown debug adapter: {}", config.adapter));
+        }
+
+        let (request, program, args, envs, cwd) = match config.request {
+            DebugRequest::Launch(LaunchRequest {
+                program,
+                args,
+                envs,
+                cwd,
+            }) => ("launch", program, args, envs, cwd),
+            DebugRequest::Attach(_) => {
+                return Err(
+                    "attaching to a running AutoHotkey process is not supported yet".into(),
+                );
+            }
+        };
+
+        let mut json = serde_json::json!({
+            "type": "autohotkey",
+            "request": request,
+            "program": program,
+            "stopOnEntry": config.stop_on_entry.unwrap_or(false),
+        });
+        if !args.is_empty() {
+            json["args"] = serde_json::json!(args);
+        }
+        if !envs.is_empty() {
+            json["env"] = serde_json::Value::Object(
+                envs.into_iter()
+                    .map(|(key, value)| (key, serde_json::Value::String(value)))
+                    .collect(),
+            );
+        }
+        if let Some(cwd) = cwd {
+            json["cwd"] = serde_json::json!(cwd);
+        }
+
+        Ok(DebugScenario {
+            label: config.label,
+            adapter: config.adapter,
+            build: None,
+            config: json.to_string(),
+            tcp_connection: None,
+        })
+    }
 }
 
 zed::register_extension!(AutohotkeyExtension);
@@ -199,6 +342,25 @@ fn remove_other_versions(keep: &str) {
             fs::remove_dir_all(entry.path()).ok();
         }
     }
+}
+
+/// Determines whether a debug configuration launches a new process or attaches
+/// to an existing one, from the adapter config's `request` field.
+fn request_kind(config: &serde_json::Value) -> Result<StartDebuggingRequestArgumentsRequest> {
+    match config.get("request").and_then(|request| request.as_str()) {
+        Some("launch") => Ok(StartDebuggingRequestArgumentsRequest::Launch),
+        Some("attach") => Ok(StartDebuggingRequestArgumentsRequest::Attach),
+        _ => Err(
+            "the debug configuration must set \"request\" to \"launch\" or \"attach\"".into(),
+        ),
+    }
+}
+
+/// Same as [`request_kind`], for a JSON-encoded configuration string.
+fn request_kind_from_str(config: &str) -> Result<StartDebuggingRequestArgumentsRequest> {
+    let value = serde_json::from_str(config)
+        .map_err(|err| format!("invalid debug configuration: {err}"))?;
+    request_kind(&value)
 }
 
 /// Recursively overlays `overlay` onto `base`, so users can override a single

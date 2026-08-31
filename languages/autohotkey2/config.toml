@@ -8,6 +8,8 @@ hard_tabs = false
 autoclose_before = ";:.,=}])>"
 # `#` so directives such as `#Requires` complete as one word.
 word_characters = ["_", "#"]
+# Debuggers offered for this language; matches [debug_adapters] in extension.toml.
+debuggers = ["ahk2-debug"]
 
 brackets = [
   { start = "{", end = "}", close = true, newline = true },

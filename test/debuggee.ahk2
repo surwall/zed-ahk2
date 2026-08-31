@@ -1,0 +1,9 @@
+#Requires AutoHotkey v2.0
+
+Main() {
+    x := 40
+    y := 2
+    z := x + y
+}
+
+Main()

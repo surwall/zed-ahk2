@@ -1,0 +1,12 @@
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+
+
+Main() {
+    x := 40
+    y := 2
+    z := x + y
+    MsgBox("hello world")
+}
+
+Main()

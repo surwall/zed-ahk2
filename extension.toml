@@ -17,3 +17,6 @@ languages = ["AutoHotkey v2"]
 # thqby's server identifies AHK v2 documents as `ahk2`.
 [language_servers.ahk2-lsp.language_ids]
 "AutoHotkey v2" = "ahk2"
+
+# Debug adapter: DAP <-> DBGp bridge vendored from AHK++ (MIT). See debugger/.
+[debug_adapters.ahk2-debug]
