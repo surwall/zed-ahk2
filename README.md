@@ -11,17 +11,6 @@ A [Zed](https://zed.dev) extension adding AutoHotkey v2 support:
 - **Debugging** (breakpoints, stepping, variables, call stack), via a DAP ↔ DBGp
   adapter vendored from [AHK++](https://github.com/mark-wiemer/ahkpp) (MIT).
 
-The language server is downloaded automatically on first use — you don't need to
-install it, or Node, yourself. The debug adapter is bundled with the extension
-(`debugger/dist/server.js`); nothing is downloaded for debugging.
-
-> **Status:** first pass. It has been built and run end-to-end: the grammar
-> compiles, the language server downloads and connects over stdio, and the
-> server successfully reads the AutoHotkey interpreter version. The current
-> query files were machine-validated (see `scripts/check-queries.mjs`) but have
-> not yet been eyeballed in the editor after the last fix — run
-> **zed: reload extensions** and open `test/sample.ahk2` to see them.
-
 ## Requirements
 
 - **AutoHotkey v2** installed. The language server shells out to
@@ -29,7 +18,7 @@ install it, or Node, yourself. The debug adapter is bundled with the extension
   intelligence depends on finding a real interpreter.
 - Windows, realistically. The server runs elsewhere but with degraded behaviour.
 
-If AutoHotkey is not at the default location, point the extension at it:
+If AutoHotkey is not at the default location: `C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe`, point the extension at it:
 
 ```json
 {
@@ -43,40 +32,58 @@ If AutoHotkey is not at the default location, point the extension at it:
 }
 ```
 
-## Installing
+## Running Scripts
 
-Until this is published to the extension registry, install it as a dev
-extension:
+1. Open Command Palette → "zed: open tasks"
 
-1. `zed: extensions` → **Install Dev Extension**
-2. Pick this directory.
+2. Add two tasks into the `tasks.json`
 
-Zed builds the Rust extension to WebAssembly and compiles the grammar. The first
-build takes a couple of minutes: the grammar's generated `parser.c` is ~18 MB.
+   ```json
+   [
+     {
+       "label": "Run AHK v2 Script",
+       "shell": {
+         "program": "cmd.exe"
+       },
+       "command": "\"C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe\"",
+       "args": ["$ZED_FILE"]
+     },
+     {
+       "label": "Compile AHK v2 Script",
+       "shell": {
+         "program": "cmd.exe"
+       },
+       "command": "\"C:\\Program Files\\AutoHotkey\\Compiler\\Ahk2Exe.exe\"",
+       "args": [
+         "/gui",
+         "/in",
+         "$ZED_FILE",
+         "/out",
+         "$ZED_DIRNAME/$ZED_STEM.exe"
+       ]
+     }
+   ]
+   ```
+
+   
 
 ## Configuration
 
-Any setting from thqby's VS Code extension works here, with the `AutoHotkey2.`
-prefix removed, under `lsp.ahk2-lsp.initialization_options`:
+More LSP options are documented at [AutoHotKey v2 LSP](https://github.com/thqby/vscode-autohotkey2-lsp#sublime-text4).
 
 ```json
 {
   "lsp": {
     "ahk2-lsp": {
       "initialization_options": {
-        "InterpreterPath": "C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe",
-        "AutoLibInclude": "All",
-        "Warn": { "VarUnset": true, "LocalSameAsGlobal": false },
-        "FormatOptions": { "brace_style": "One True Brace", "indent_string": "    " },
-        "InlayHints": { "ParameterNames": true }
+        "CompleteFunctionParens": true,
       }
     }
   }
 }
 ```
 
-Defaults supplied by the extension are `locale` and `InterpreterPath`; anything
-you set is merged over them, key by key.
+
 
 To run a server you built yourself instead of the released one:
 
@@ -98,19 +105,16 @@ To run a server you built yourself instead of the released one:
 Add a `debug.json` to the project root (or `.zed/debug.json`):
 
 ```json
-{
-  "scenarios": [
-    {
-      "name": "Debug current script",
-      "adapter": "ahk2-debug",
-      "config": {
-        "type": "autohotkey",
-        "request": "launch",
-        "program": "${file}"
-      }
-    }
-  ]
-}
+[
+    
+  {
+    "label": "Debug active AHK v2 file",
+    "adapter": "ahk2-debug",
+    "program": "$ZED_FILE",
+    "request": "launch",
+  }
+    
+]
 ```
 
 Then set a breakpoint and start the scenario. Supported options (see

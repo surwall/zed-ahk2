@@ -144,9 +144,6 @@ impl AutohotkeyExtension {
 
     /// The server's `LSConfig`: our defaults merged with the user's
     /// `lsp.ahk2-lsp.initialization_options`.
-    ///
-    /// Keys are the VS Code settings of thqby's extension with the
-    /// `AutoHotkey2.` prefix stripped. See `NOTES.md` §3.
     fn config(&self, worktree: &zed::Worktree) -> serde_json::Value {
         let mut config = serde_json::json!({
             "locale": "en-us",
