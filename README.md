@@ -16,7 +16,6 @@ A [Zed](https://zed.dev) extension adding AutoHotkey v2 support:
 - **AutoHotkey v2** installed. The language server shells out to
   `AutoHotkey.exe` to read the `A_*` built-in variables, so most of its
   intelligence depends on finding a real interpreter.
-- Windows, realistically. The server runs elsewhere but with degraded behaviour.
 
 If AutoHotkey is not at the default location: `C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe`, point the extension at it:
 
@@ -178,11 +177,6 @@ node scripts/build-debugger.mjs
 # Run a real debug session against the adapter (launch -> breakpoint -> terminate)
 node scripts/probe-dap.mjs
 ```
-
-Run the query check after bumping the grammar `rev` in `extension.toml`. Zed
-discards an entire `.scm` file that references an unknown node, and only says so
-in its log, so this check is the difference between "highlighting is subtly
-missing" and a clear error.
 
 After changing anything, use **zed: reload extensions**, then open
 `test/sample.ahk2` to eyeball the result.

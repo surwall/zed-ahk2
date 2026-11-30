@@ -1,6 +1,7 @@
 /target
 /.grammar-cache
 *.wasm
+*.exe
 grammars/
 # Debug adapter build deps; `debugger/dist/server.js` is committed.
 debugger/node_modules/

@@ -40,10 +40,10 @@ Sum(numbers) {
 Describe(value) => Type(value) . ": " . String(value)
 
 Main() {
-    greeter := Greeter("AutoHotkey")
+    greet := Greeter("AutoHotkey")
 
     try {
-        MsgBox greeter.Greet("Hello,"), "Demo", 0x40
+        MsgBox greet.Greet("Hello,"), "Demo", 0x40
     } catch Error as err {
         OutputDebug "failed: " err.Message
     } finally {

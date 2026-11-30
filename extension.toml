@@ -1,6 +1,6 @@
 id = "autohotkey2"
 name = "AutoHotkey v2"
-version = "0.1.0"
+version = "0.1.1"
 schema_version = 1
 authors = ["surwall <surwall07@gmail.com>"]
 description = "AutoHotkey v2 support for Zed: tree-sitter syntax highlighting and the thqby/vscode-autohotkey2-lsp language server."

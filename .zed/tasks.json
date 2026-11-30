@@ -1,0 +1,24 @@
+[
+  {
+    "label": "Run AHK v2 Script",
+    "shell": {
+      "program": "cmd.exe"
+    },
+    "command": "\"C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey.exe\"",
+    "args": ["$ZED_FILE"]
+  },
+  {
+    "label": "Compile AHK v2 Script",
+    "shell": {
+      "program": "cmd.exe"
+    },
+    "command": "\"C:\\Program Files\\AutoHotkey\\Compiler\\Ahk2Exe.exe\"",
+    "args": [
+      "/gui",
+      "/in",
+      "$ZED_FILE",
+      "/out",
+      "$ZED_DIRNAME/$ZED_STEM.exe"
+    ]
+  }
+]
