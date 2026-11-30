@@ -8,7 +8,7 @@ repository = "https://github.com/surwall/zed-ahk2"
 
 [grammars.autohotkey]
 repository = "https://github.com/holy-tao/tree-sitter-autohotkey"
-rev = "26334c7e8b4dab2b421140964c0e9949a67df2cd"
+rev = "10be0bfa368a7726149d22f6a67badb3a11a8530"
 
 [language_servers.ahk2-lsp]
 name = "AutoHotkey v2 Language Server"
